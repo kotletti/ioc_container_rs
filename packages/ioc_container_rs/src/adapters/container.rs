@@ -16,15 +16,26 @@ impl ContainerPort for Container {
     fn get(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
         self.storage
             .get(&key)
+            .and_then(|cell| cell.get())
             .cloned()
             .ok_or_else(|| Error::from(format!("Adapter {name} is not built")))
     }
 
-    fn insert(&mut self, key: TypeId, value: ContainerValue) {
-        self.storage.insert(key, value);
+    fn insert(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
+        let cell = self
+            .storage
+            .get(&key)
+            .ok_or_else(|| Error::from("Adapter is not bound"))?;
+
+        cell.set(value)
+            .map_err(|_| Error::from("Adapter is already built"))?;
+
+        Ok(())
     }
 
     fn existed(&self, key: TypeId) -> bool {
-        self.storage.contains_key(&key)
+        self.storage
+            .get(&key)
+            .is_some_and(|cell| cell.get().is_some())
     }
 }

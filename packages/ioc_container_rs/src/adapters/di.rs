@@ -9,8 +9,8 @@ use crate::{
     errors::error::Error,
     ports::{
         adapter_port::AdapterPort,
-        container_port::{ContainerFactory, ContainerValue},
-        context_port::{ContextReaderPort, ContextWriterPort},
+        container_port::{ContainerCache, ContainerFactory, ContainerStorage, ContainerValue},
+        context_port::{ContextCreationPort, ContextReaderPort, ContextWriterPort},
     },
 };
 
@@ -32,7 +32,7 @@ impl<Context: ContextReaderPort + ContextWriterPort + Default> Default for DI<Co
     }
 }
 
-impl<Context: ContextReaderPort + ContextWriterPort + Default> DI<Context> {
+impl<Context: ContextCreationPort + ContextReaderPort + ContextWriterPort + Default> DI<Context> {
     pub fn bind<Port, Adapter>(mut self) -> Self
     where
         Port: ?Sized + Send + Sync + 'static,
@@ -67,7 +67,13 @@ impl<Context: ContextReaderPort + ContextWriterPort + Default> DI<Context> {
             )));
         }
 
-        let mut context = Context::default();
+        let storage: ContainerStorage = self
+            .factories
+            .iter()
+            .map(|(key, _)| (*key, ContainerCache::new()))
+            .collect();
+
+        let context = Arc::new(Context::create(storage));
 
         for (key, factory) in self.factories {
             let value = factory(&context).await?;
@@ -75,6 +81,6 @@ impl<Context: ContextReaderPort + ContextWriterPort + Default> DI<Context> {
             context.write(key, value)?;
         }
 
-        Ok(Arc::new(context))
+        Ok(context)
     }
 }

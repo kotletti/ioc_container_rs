@@ -4,8 +4,8 @@ use crate::{
     adapters::container::Container,
     errors::error::Error,
     ports::{
-        container_port::{ContainerPort, ContainerValue},
-        context_port::{ContextReaderPort, ContextWriterPort},
+        container_port::{ContainerPort, ContainerStorage, ContainerValue},
+        context_port::{ContextCreationPort, ContextReaderPort, ContextWriterPort},
     },
 };
 
@@ -17,6 +17,12 @@ impl Default for AppContext {
     }
 }
 
+impl ContextCreationPort for AppContext {
+    fn create(storage: ContainerStorage) -> Self {
+        Self(Box::new(Container::create(storage)))
+    }
+}
+
 impl ContextReaderPort for AppContext {
     fn read(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
         self.0.get(key, name)
@@ -24,9 +30,7 @@ impl ContextReaderPort for AppContext {
 }
 
 impl ContextWriterPort for AppContext {
-    fn write(&mut self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
-        self.0.insert(key, value);
-
-        Ok(())
+    fn write(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
+        self.0.insert(key, value)
     }
 }

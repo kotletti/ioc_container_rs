@@ -23,7 +23,7 @@ impl UserServiceAdapter {
 impl<Context: ContextResolverPort> AdapterPort<dyn UserServicePort, Context>
     for UserServiceAdapter
 {
-    async fn construct(context: &Context) -> Result<Arc<dyn UserServicePort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn UserServicePort>, Error> {
         let user_repository = context.resolve::<dyn UserRepositoryPort>()?;
 
         Ok(Arc::new(UserServiceAdapter::new(user_repository)))

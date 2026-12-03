@@ -1,4 +1,3 @@
-
 use std::{
     sync::{
         Arc,
@@ -32,7 +31,7 @@ impl CounterPort for CounterAdapter {
     }
 }
 impl<Context: ContextResolverPort> AdapterPort<dyn CounterPort, Context> for CounterAdapter {
-    async fn construct(_: &Context) -> Result<Arc<dyn CounterPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn CounterPort>, Error> {
         tokio::task::yield_now().await;
 
         Ok(Arc::new(Self(AtomicU32::new(0))))
@@ -58,7 +57,7 @@ impl WorkerPort for WorkerAdapter {
     }
 }
 impl<Context: ContextResolverPort> AdapterPort<dyn WorkerPort, Context> for WorkerAdapter {
-    async fn construct(_: &Context) -> Result<Arc<dyn WorkerPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn WorkerPort>, Error> {
         let (sender, mut receiver) = mpsc::channel::<Request>(8);
 
         tokio::spawn(async move {
@@ -82,7 +81,7 @@ impl EchoPort for EchoAdapter {
     }
 }
 impl<Context: ContextResolverPort> AdapterPort<dyn EchoPort, Context> for EchoAdapter {
-    async fn construct(_: &Context) -> Result<Arc<dyn EchoPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn EchoPort>, Error> {
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
 

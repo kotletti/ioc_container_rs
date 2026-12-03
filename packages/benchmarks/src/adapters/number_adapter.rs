@@ -23,7 +23,7 @@ impl Default for NumberAdapter {
 }
 
 impl<Context: ContextResolverPort> AdapterPort<dyn NumberPort, Context> for NumberAdapter {
-    async fn construct(_: &Context) -> Result<Arc<dyn NumberPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn NumberPort>, Error> {
         Ok(Arc::new(Self::default()))
     }
 }

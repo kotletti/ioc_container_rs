@@ -23,7 +23,7 @@ impl UserRepositoryAdapter {
 impl<Context: ContextResolverPort> AdapterPort<dyn UserRepositoryPort, Context>
     for UserRepositoryAdapter
 {
-    async fn construct(_: &Context) -> Result<Arc<dyn UserRepositoryPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn UserRepositoryPort>, Error> {
         Ok(Arc::new(Self::new(Arc::new(RwLock::new(vec![])))))
     }
 }

@@ -26,7 +26,7 @@ impl NestedAdapter {
 }
 
 impl<Context: ContextResolverPort> AdapterPort<dyn NestedPort, Context> for NestedAdapter {
-    async fn construct(context: &Context) -> Result<Arc<dyn NestedPort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn NestedPort>, Error> {
         let string = context.resolve::<dyn StringPort>()?;
         let number = context.resolve::<dyn NumberPort>()?;
 

@@ -12,8 +12,10 @@ use crate::{
     errors::error::Error,
     ports::{
         adapter_port::AdapterPort,
-        container_port::{ContainerPort, ContainerValue},
-        context_port::{ContextReaderPort, ContextResolverPort, ContextWriterPort},
+        container_port::{ContainerPort, ContainerStorage, ContainerValue},
+        context_port::{
+            ContextCreationPort, ContextReaderPort, ContextResolverPort, ContextWriterPort,
+        },
     },
 };
 
@@ -41,6 +43,15 @@ impl Default for AppConfigContext {
     }
 }
 
+impl ContextCreationPort for AppConfigContext {
+    fn create(storage: ContainerStorage) -> Self {
+        Self {
+            inner: AppContext::create(storage),
+            ..Self::default()
+        }
+    }
+}
+
 impl ContextReaderPort for AppConfigContext {
     fn read(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
         self.reads.fetch_add(1, Ordering::SeqCst);
@@ -50,7 +61,7 @@ impl ContextReaderPort for AppConfigContext {
 }
 
 impl ContextWriterPort for AppConfigContext {
-    fn write(&mut self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
+    fn write(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
         self.inner.write(key, value)
     }
 }
@@ -73,19 +84,19 @@ struct RecordingContainer {
 }
 
 impl ContainerPort for RecordingContainer {
-    fn create(storage: HashMap<TypeId, ContainerValue>) -> Self {
+    fn create(storage: ContainerStorage) -> Self {
         Self {
             inner: Container::create(storage),
             written: Arc::default(),
         }
     }
 
-    fn insert(&mut self, key: TypeId, value: ContainerValue) {
+    fn insert(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
         if let Ok(mut written) = self.written.lock() {
             written.push(key);
         }
 
-        self.inner.insert(key, value);
+        self.inner.insert(key, value)
     }
 
     fn get(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
@@ -111,6 +122,12 @@ impl RecordingContext {
     }
 }
 
+impl ContextCreationPort for RecordingContext {
+    fn create(storage: ContainerStorage) -> Self {
+        Self(RecordingContainer::create(storage))
+    }
+}
+
 impl ContextReaderPort for RecordingContext {
     fn read(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
         self.0.get(key, name)
@@ -118,10 +135,8 @@ impl ContextReaderPort for RecordingContext {
 }
 
 impl ContextWriterPort for RecordingContext {
-    fn write(&mut self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
-        self.0.insert(key, value);
-
-        Ok(())
+    fn write(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
+        self.0.insert(key, value)
     }
 }
 
@@ -146,7 +161,7 @@ impl RepositoryPort for Repository {
 impl<Context: ContextResolverPort + ConfigPort> AdapterPort<dyn RepositoryPort, Context>
     for Repository
 {
-    async fn construct(context: &Context) -> Result<Arc<dyn RepositoryPort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn RepositoryPort>, Error> {
         Ok(Arc::new(Self(context.database_url().to_string())))
     }
 }
@@ -158,7 +173,7 @@ impl ServicePort for Service {
     }
 }
 impl<Context: ContextResolverPort> AdapterPort<dyn ServicePort, Context> for Service {
-    async fn construct(context: &Context) -> Result<Arc<dyn ServicePort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn ServicePort>, Error> {
         Ok(Arc::new(Self(context.resolve::<dyn RepositoryPort>()?)))
     }
 }
@@ -170,7 +185,7 @@ impl ProbePort for Probe {
     }
 }
 impl<Context: ContextResolverPort + ReadCounterPort> AdapterPort<dyn ProbePort, Context> for Probe {
-    async fn construct(context: &Context) -> Result<Arc<dyn ProbePort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn ProbePort>, Error> {
         Ok(Arc::new(Self(context.reads())))
     }
 }
@@ -179,7 +194,7 @@ trait PlainPort: Send + Sync {}
 struct Plain;
 impl PlainPort for Plain {}
 impl<Context: ContextResolverPort> AdapterPort<dyn PlainPort, Context> for Plain {
-    async fn construct(_: &Context) -> Result<Arc<dyn PlainPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn PlainPort>, Error> {
         Ok(Arc::new(Self))
     }
 }

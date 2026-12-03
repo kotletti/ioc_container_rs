@@ -1,4 +1,3 @@
-
 use std::{
     any::type_name,
     sync::{Arc, RwLock},
@@ -39,7 +38,7 @@ impl DatabaseServiceAdapter {
 impl<Context: ContextResolverPort> AdapterPort<dyn DatabaseServicePort, Context>
     for DatabaseServiceAdapter
 {
-    async fn construct(_: &Context) -> Result<Arc<dyn DatabaseServicePort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn DatabaseServicePort>, Error> {
         Ok(Arc::new(Self::new(vec![])))
     }
 }
@@ -111,7 +110,7 @@ impl UserServiceAdapter {
 impl<Context: ContextResolverPort> AdapterPort<dyn UserServicePort, Context>
     for UserServiceAdapter
 {
-    async fn construct(context: &Context) -> Result<Arc<dyn UserServicePort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn UserServicePort>, Error> {
         let database = context.resolve::<dyn DatabaseServicePort>()?;
 
         Ok(Arc::new(Self::new(database)))
@@ -147,7 +146,7 @@ trait FailingPort: Send + Sync {}
 struct FailingAdapter;
 impl FailingPort for FailingAdapter {}
 impl<Context: ContextResolverPort> AdapterPort<dyn FailingPort, Context> for FailingAdapter {
-    async fn construct(_: &Context) -> Result<Arc<dyn FailingPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn FailingPort>, Error> {
         Err(Error::from("connection refused"))
     }
 }
@@ -159,7 +158,7 @@ struct CyclicA {
 }
 impl CyclicAPort for CyclicA {}
 impl<Context: ContextResolverPort> AdapterPort<dyn CyclicAPort, Context> for CyclicA {
-    async fn construct(context: &Context) -> Result<Arc<dyn CyclicAPort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn CyclicAPort>, Error> {
         let b = context.resolve::<dyn CyclicBPort>()?;
 
         Ok(Arc::new(Self { b }))
@@ -173,7 +172,7 @@ struct CyclicB {
 }
 impl CyclicBPort for CyclicB {}
 impl<Context: ContextResolverPort> AdapterPort<dyn CyclicBPort, Context> for CyclicB {
-    async fn construct(context: &Context) -> Result<Arc<dyn CyclicBPort>, Error> {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn CyclicBPort>, Error> {
         let a = context.resolve::<dyn CyclicAPort>()?;
 
         Ok(Arc::new(Self { a }))
@@ -397,7 +396,7 @@ impl AsyncConstructPort for AsyncConstructAdapter {
 impl<Context: ContextResolverPort> AdapterPort<dyn AsyncConstructPort, Context>
     for AsyncConstructAdapter
 {
-    async fn construct(_: &Context) -> Result<Arc<dyn AsyncConstructPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn AsyncConstructPort>, Error> {
         tokio::time::sleep(Duration::from_millis(100)).await;
 
         Ok(Arc::new(Self(1)))

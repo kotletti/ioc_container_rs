@@ -3,14 +3,23 @@ use std::{
     sync::Arc,
 };
 
-use crate::{errors::error::Error, ports::container_port::ContainerValue};
+use crate::{
+    errors::error::Error,
+    ports::container_port::{ContainerStorage, ContainerValue},
+};
+
+pub trait ContextCreationPort: Send + Sync + 'static {
+    fn create(storage: ContainerStorage) -> Self
+    where
+        Self: Sized;
+}
 
 pub trait ContextReaderPort: Send + Sync + 'static {
     fn read(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error>;
 }
 
 pub trait ContextWriterPort: Send + Sync + 'static {
-    fn write(&mut self, key: TypeId, value: ContainerValue) -> Result<(), Error>;
+    fn write(&self, key: TypeId, value: ContainerValue) -> Result<(), Error>;
 }
 
 pub trait ContextResolverPort: Send + Sync + 'static {

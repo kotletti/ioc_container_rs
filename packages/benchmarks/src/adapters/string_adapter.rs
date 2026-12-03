@@ -23,7 +23,7 @@ impl Default for StringAdapter {
 }
 
 impl<Context: ContextResolverPort> AdapterPort<dyn StringPort, Context> for StringAdapter {
-    async fn construct(_: &Context) -> Result<Arc<dyn StringPort>, Error> {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn StringPort>, Error> {
         Ok(Arc::new(Self::default()))
     }
 }

@@ -4,5 +4,5 @@ use std::sync::Arc;
 pub trait AdapterPort<Port: Send + Sync + ?Sized + 'static, Context: ContextResolverPort>:
     Send + Sync
 {
-    fn construct(context: &Context) -> impl Future<Output = Result<Arc<Port>, Error>> + Send;
+    fn construct(context: &Arc<Context>) -> impl Future<Output = Result<Arc<Port>, Error>> + Send;
 }
