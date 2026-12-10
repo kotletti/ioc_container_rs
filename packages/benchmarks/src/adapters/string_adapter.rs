@@ -2,7 +2,7 @@ use std::sync::{Arc, RwLock};
 
 use ioc_container_rs::{
     errors::error::Error,
-    ports::{adapter_port::AdapterPort, container_port::ContainerPort},
+    ports::{adapter_port::AdapterPort, context_port::ContextResolverPort},
 };
 
 pub trait StringPort: Send + Sync {
@@ -14,23 +14,17 @@ pub struct StringAdapter {
     message: RwLock<String>,
 }
 
-impl StringAdapter {
-    pub fn new() -> Self {
+impl Default for StringAdapter {
+    fn default() -> Self {
         Self {
             message: RwLock::new(String::from("Hello, World!")),
         }
     }
 }
 
-impl Default for StringAdapter {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl AdapterPort for dyn StringPort {
-    fn construct(_: &Arc<dyn ContainerPort>) -> Result<Arc<Self>, Error> {
-        Ok(Arc::new(StringAdapter::new()))
+impl<Context: ContextResolverPort> AdapterPort<dyn StringPort, Context> for StringAdapter {
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn StringPort>, Error> {
+        Ok(Arc::new(Self::default()))
     }
 }
 

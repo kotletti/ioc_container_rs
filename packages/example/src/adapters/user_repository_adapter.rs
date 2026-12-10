@@ -1,12 +1,14 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use ioc_container_rs::{errors::error::Error, ports::adapter_port::AdapterPort};
-use tokio::sync::RwLock;
-
-use crate::{
-    entities::user_entity::UserEntity, ports::output::user_repository_port::UserRepositoryPort,
+use example_domain::{
+    entities::user_entity::UserEntity, ports::user_repository_port::UserRepositoryPort,
 };
+use ioc_container_rs::{
+    errors::error::Error,
+    ports::{adapter_port::AdapterPort, context_port::ContextResolverPort},
+};
+use tokio::sync::RwLock;
 
 pub struct UserRepositoryAdapter {
     store: Arc<RwLock<Vec<UserEntity>>>,
@@ -18,7 +20,13 @@ impl UserRepositoryAdapter {
     }
 }
 
-impl AdapterPort for dyn UserRepositoryPort {}
+impl<Context: ContextResolverPort> AdapterPort<dyn UserRepositoryPort, Context>
+    for UserRepositoryAdapter
+{
+    async fn construct(_: &Arc<Context>) -> Result<Arc<dyn UserRepositoryPort>, Error> {
+        Ok(Arc::new(Self::new(Arc::new(RwLock::new(vec![])))))
+    }
+}
 
 #[async_trait]
 impl UserRepositoryPort for UserRepositoryAdapter {
@@ -43,10 +51,14 @@ impl UserRepositoryPort for UserRepositoryAdapter {
         Ok(())
     }
 
-    async fn get_user_by_email(&self, email: &str) -> Result<Option<UserEntity>, Error> {
+    async fn get_user_by_id(&self, id: u32) -> Result<UserEntity, Error> {
         let store = self.store.read().await;
 
-        let user = store.iter().find(|u| u.email == email).cloned();
+        let user = store
+            .iter()
+            .find(|u| u.id == id)
+            .cloned()
+            .ok_or(format!("Not found user by id: {id}"))?;
 
         Ok(user)
     }

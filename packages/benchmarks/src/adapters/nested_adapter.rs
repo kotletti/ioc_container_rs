@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ioc_container_rs::{
     errors::error::Error,
-    ports::{adapter_port::AdapterPort, container_port::ContainerPort},
+    ports::{adapter_port::AdapterPort, context_port::ContextResolverPort},
 };
 
 use crate::adapters::{number_adapter::NumberPort, string_adapter::StringPort};
@@ -25,12 +25,12 @@ impl NestedAdapter {
     }
 }
 
-impl AdapterPort for dyn NestedPort {
-    fn construct(container: &Arc<dyn ContainerPort>) -> Result<Arc<Self>, Error> {
-        let string = <dyn StringPort>::get_adapter(container)?;
-        let number = <dyn NumberPort>::get_adapter(container)?;
+impl<Context: ContextResolverPort> AdapterPort<dyn NestedPort, Context> for NestedAdapter {
+    async fn construct(context: &Arc<Context>) -> Result<Arc<dyn NestedPort>, Error> {
+        let string = context.resolve::<dyn StringPort>()?;
+        let number = context.resolve::<dyn NumberPort>()?;
 
-        Ok(Arc::new(NestedAdapter::new(string, number)))
+        Ok(Arc::new(Self::new(string, number)))
     }
 }
 

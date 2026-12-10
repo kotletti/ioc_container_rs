@@ -1,70 +1,41 @@
 use crate::{
     errors::error::Error,
-    ports::container_port::{ContainerFactoryItem, ContainerPort, ContainerStorage},
+    ports::container_port::{ContainerPort, ContainerStorage, ContainerValue},
 };
-use std::{
-    any::{Any, TypeId},
-    collections::HashMap,
-    sync::{Arc, OnceLock},
-};
-
-struct Slot {
-    factory: ContainerFactoryItem,
-    cache: OnceLock<Arc<dyn Any + Send + Sync>>,
-}
+use std::any::TypeId;
 
 pub struct Container {
-    slots: HashMap<TypeId, Slot>,
-}
-
-impl Container {
-    pub fn new(storage: ContainerStorage) -> Arc<Self> {
-        let slots = storage
-            .into_iter()
-            .map(|(token, factory)| {
-                (
-                    token,
-                    Slot {
-                        factory,
-                        cache: OnceLock::new(),
-                    },
-                )
-            })
-            .collect();
-
-        Arc::new(Self { slots })
-    }
+    storage: ContainerStorage,
 }
 
 impl ContainerPort for Container {
-    fn create(storage: ContainerStorage) -> Arc<Self>
-    where
-        Self: Sized,
-    {
-        Self::new(storage)
+    fn create(storage: ContainerStorage) -> Self {
+        Self { storage }
     }
 
-    fn resolve(
-        self: Arc<Self>,
-        key: TypeId,
-        name: &'static str,
-    ) -> Result<Arc<dyn Any + Send + Sync>, Error> {
-        let slot = self
-            .slots
+    fn get(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
+        self.storage
             .get(&key)
-            .ok_or_else(|| Error::from(format!("Adapter {name} has not exists in container")))?;
+            .and_then(|cell| cell.get())
+            .cloned()
+            .ok_or_else(|| Error::from(format!("Adapter {name} is not built")))
+    }
 
-        if let Some(instance) = slot.cache.get() {
-            return Ok(instance.clone());
-        }
+    fn insert(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
+        let cell = self
+            .storage
+            .get(&key)
+            .ok_or_else(|| Error::from("Adapter is not bound"))?;
 
-        let built = (slot.factory)(self.clone());
-        let instance = built?;
+        cell.set(value)
+            .map_err(|_| Error::from("Adapter is already built"))?;
 
-        Ok(slot.cache.get_or_init(|| instance).clone())
+        Ok(())
     }
 
     fn existed(&self, key: TypeId) -> bool {
-        self.slots.contains_key(&key)
+        self.storage
+            .get(&key)
+            .is_some_and(|cell| cell.get().is_some())
     }
 }

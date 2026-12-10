@@ -1,44 +1,36 @@
-use std::{
-    any::{Any, TypeId},
-    sync::Arc,
-};
+use std::{any::TypeId, collections::HashMap};
 
 use crate::{
     adapters::container::Container,
     errors::error::Error,
-    ports::container_port::{ContainerPort, ContainerStorage},
+    ports::{
+        container_port::{ContainerPort, ContainerStorage, ContainerValue},
+        context_port::{ContextCreationPort, ContextReaderPort, ContextWriterPort},
+    },
 };
 
-pub struct AppContext {
-    context: Arc<dyn ContainerPort>,
-}
+pub struct AppContext(Box<dyn ContainerPort>);
 
-impl AppContext {
-    pub fn new(context: Arc<dyn ContainerPort>) -> Self {
-        Self { context }
-    }
-
-    pub fn context(&self) -> Arc<dyn ContainerPort> {
-        self.context.clone()
+impl Default for AppContext {
+    fn default() -> Self {
+        Self(Box::new(Container::create(HashMap::new())))
     }
 }
 
-impl ContainerPort for AppContext {
-    fn create(storage: ContainerStorage) -> Arc<Self> {
-        Arc::new(Self {
-            context: Container::create(storage),
-        })
+impl ContextCreationPort for AppContext {
+    fn create(storage: ContainerStorage) -> Self {
+        Self(Box::new(Container::create(storage)))
     }
+}
 
-    fn resolve(
-        self: Arc<Self>,
-        key: TypeId,
-        name: &'static str,
-    ) -> Result<Arc<dyn Any + Send + Sync>, Error> {
-        self.context.clone().resolve(key, name)
+impl ContextReaderPort for AppContext {
+    fn read(&self, key: TypeId, name: &'static str) -> Result<ContainerValue, Error> {
+        self.0.get(key, name)
     }
+}
 
-    fn existed(&self, key: TypeId) -> bool {
-        self.context.existed(key)
+impl ContextWriterPort for AppContext {
+    fn write(&self, key: TypeId, value: ContainerValue) -> Result<(), Error> {
+        self.0.insert(key, value)
     }
 }
